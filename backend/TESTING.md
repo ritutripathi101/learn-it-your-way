@@ -15,7 +15,7 @@ This file lists every test we wrote for Assignment 4, what each one checks, and 
 | Older tests written before Assignment 4 | `tests/test_core.py` | 6 | 6 pass |
 | **Total** | | **104** | **104 pass, 0 fail** |
 
-We ran all the tests on macOS with Python 3.13.11. All 104 pass. While testing, we found four real bugs and fixed them (see Section 8). Bug B4 was found by the live system tests (`SYSTEM_TESTING.md`, PT-2).
+We ran all the tests on macOS with Python 3.13.11. All 104 pass. While testing, we found six real bugs and fixed them (see Section 8). Bug B4 was found by the live system tests (`SYSTEM_TESTING.md`, PT-2). B5 and B6 are in the frontend and were found by manual testing.
 
 | Unit / component | Test class | Tests | Normal / success | Edge / boundary | Invalid / failure |
 |---|---|---|---|---|---|
@@ -264,7 +264,7 @@ If PowerShell blocks the activation script, run this once: `Set-ExecutionPolicy 
 
 ### 8.1 Bugs found and fixed
 
-We fixed each bug after the team agreed. Each one now has a test that would fail if the bug came back.
+We fixed each bug after the team agreed. B1 to B4 now each have a test that would fail if the bug came back. B5 and B6 are frontend fixes checked by hand.
 
 **B1 (high): sign-up and login did not work on our Python setup.**
 Our virtual environment was using the Python built into macOS (3.9.6), which cannot do scrypt hashing. Sign-up crashed with an HTTP 500 error, and every login said "Incorrect password" because the real error was hidden. This one problem made 32 of our 96 tests fail at that time. We rebuilt the environment with Python 3.13, made the app stop at startup with a clear message if scrypt is missing, and stopped hiding real errors. Tests: U4.14, U4.15.
@@ -277,6 +277,12 @@ If the AI added a line like "Hope this helps!" after the map, it ended up inside
 
 **B4 (medium): a Gemini timeout was reported as a problem with the file (found by live test PT-2).**
 When Gemini itself gave up on a long request (504 DEADLINE_EXCEEDED, after about 120 seconds), the app showed "The study pack could not be generated. Please try again with a different file." That blamed the file, when the request had only taken too long. The same wrong message would appear if the Gemini library's own HTTP connection timed out (`httpx` timeout, after `MODEL_TIMEOUT_MS`). Now both cases give the same 504 "The study pack took too long to generate. Please try again." as the app's own time limit. Like that timeout, they still count toward the daily limit, because the AI may have done the work. Tests: C1.14, C1.15.
+
+**B5 (medium): a long file name made the page wider than a phone screen (found by manual testing).**
+On a phone, a long file name with no spaces (for example `F2_ch14_Shortest_Paths.pdf`) in the upload drop zone pushed the page wider than the screen, so the right side was cut off. Short names were fine. Now the upload area cannot grow wider than the screen, and the file name breaks onto the next line (`App.css`). Frontend fix, checked by hand on a phone-sized screen; there is no automated frontend test.
+
+**B6 (medium): quiz questions with math broke into narrow columns (found by manual testing).**
+The question line in the quiz is a flex row, so each piece of text and math in a question became its own column, which was hard to read. Questions without math looked fine. Now the question text is wrapped in one element (`question-text` in `App.jsx` and `App.css`), so text and math flow together on one line. Frontend fix, checked by hand with a math quiz; there is no automated frontend test.
 
 ### 8.2 Remaining failures
 

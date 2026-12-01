@@ -81,7 +81,7 @@ function Quiz({ questions }) {
 
   return <div className="quiz-list">
     {questions.map((item, i) => <fieldset className="quiz-question" key={`${i}-${item.question}`} disabled={submitted}>
-      <legend><span className="question-number">{String(i + 1).padStart(2, '0')}</span><RichText text={item.question} /></legend>
+      <legend><span className="question-number">{String(i + 1).padStart(2, '0')}</span><span className="question-text"><RichText text={item.question} /></span></legend>
       <div className="quiz-choices">{item.choices.map((choice) => <label className={`quiz-choice ${submitted && choice === item.answer ? 'choice-correct' : submitted && answers[i] === choice ? 'choice-incorrect' : ''}`} key={choice}>
         <input type="radio" name={`quiz-${i}`} checked={answers[i] === choice} onChange={() => setAnswers((prev) => ({ ...prev, [i]: choice }))} /><span><RichText text={choice} /></span>
       </label>)}</div>

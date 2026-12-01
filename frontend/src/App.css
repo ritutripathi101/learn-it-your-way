@@ -159,3 +159,7 @@ input[type=number]:disabled{background:var(--bg);color:var(--muted)}
 .result-tabs{margin-top:4px}
 .result-tabs button{white-space:nowrap;padding:10px 16px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-weight:600}
 .result-tabs button[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+/* B5: long file names must not widen the page on phones */
+.workspace, .upload-form, .drop-zone { min-width: 0; max-width: 100%; }
+.drop-title { max-width: 100%; overflow-wrap: anywhere; }
+.question-text { flex: 1; min-width: 0; }
