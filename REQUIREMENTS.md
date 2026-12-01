@@ -23,6 +23,7 @@ Architectures lecture.
 | 1.0 | Assignment 1 | First user, system, functional, non-functional, and usability requirements. |
 | 1.1 | Nov 2026 | Requirements given unique IDs for traceability (Ch4). Non-functional requirements split into product, organisational, and external types and rewritten as verifiable statements. Requirements-based test plan added (Ch8). |
 | 1.2 | Nov 2026 | Updated to match the current implementation (requirements change management, Ch4): one `/study/generate` request returns flashcards, quiz, and concept map; quiz, accounts, saved sets, cache, daily limit, and sign-in rate limit recorded as FR-8 to FR-14. |
+| 1.3 | Nov 2026 | NFR-1 changed from a proposed 30-second target to a verifiable target based on the live performance tests (`SYSTEM_TESTING.md` PT-1 to PT-4); the 30-second goal moved to Section 9. NFR-2 and the FR-3 specification corrected: timeouts stay counted toward the daily limit. Appendix B: rules for live tests in `backend/tests_live/`. |
 
 ---
 
@@ -138,8 +139,8 @@ the team should confirm.
 
 | ID | Type | Requirement (verifiable form) | Measure |
 | --- | --- | --- | --- |
-| NFR-1 | Product: performance | A study pack for a typical lecture (about 20 slides) is shown within 30 seconds of upload, including AI response time. *(proposed)* The AI step never waits longer than `AI_TIMEOUT_SECONDS` (default 150). | Response time (seconds) |
-| NFR-2 | Product: reliability | When the Gemini API fails (for example a 429 rate limit or a timeout), the backend returns an error response with a readable message instead of crashing; 0 unhandled server errors (HTTP 500) in tests. Failed attempts do not count toward the daily limit. | Percentage of AI failure cases handled |
+| NFR-1 | Product: performance | A new study pack (15 cards, 10 quiz questions) is returned within `AI_TIMEOUT_SECONDS` (default 150 s) of upload, including AI response time; otherwise the user gets the timeout message (NFR-2). Measured on the Gemini free tier (Nov 2026): 46 s for a 70-slide deck (PT-1) and 127 s for a 19-page PDF (PT-3). A cached study pack (FR-10) is returned within 2 s (measured 0.1 s, PT-4). A single Gemini call is limited to 120 s (`MODEL_TIMEOUT_MS` in `study_ai.py`), inside the 150 s `AI_TIMEOUT_SECONDS` limit. Auto generate on very large lectures may exceed the limit (PT-2). | Response time (seconds) |
+| NFR-2 | Product: reliability | When the Gemini API fails (for example a 429 rate limit or a timeout), the backend returns an error response with a readable message instead of crashing; 0 unhandled server errors (HTTP 500) in tests. Failed attempts do not count toward the daily limit, except timeouts, which stay counted because the AI may have done the work. | Percentage of AI failure cases handled |
 | NFR-3 | Product: size | Files up to and including 20 MB are accepted; larger files are rejected. PDFs over `MAX_PDF_PAGES` (default 400) are rejected. | File size (MB), page count |
 | NFR-4 | Product: security | Passwords are stored only as salted scrypt hashes, never as plain text. Study routes require a valid login token. | Database inspection / unit test |
 | NFR-5 | Organisational: security | API keys, the login-token secret (`.jwt_secret`), and database files never appear in version control or in the frontend code. | Listed in `.gitignore`; repository search finds no key |
@@ -209,7 +210,7 @@ Form-based specifications (Ch4) for the requirements most important to test.
 | Action | If a cached result exists, return it (FR-10). Otherwise build the prompt, call Gemini once, and parse the reply into a study pack. |
 | Precondition | The user is signed in; the file is valid; the lecture has content; the user is under the daily limit. |
 | Postcondition | The study pack is returned and cached. |
-| Side effects | One generation is recorded for the user only if it succeeds (FR-11, NFR-2). |
+| Side effects | One generation is recorded for the user if it succeeds. A failed attempt is not recorded, except a timeout, which stays recorded because the AI may have done the work (FR-11, NFR-2). |
 | Failure | If Gemini fails or returns output that cannot be parsed, an error message is returned (NFR-2). |
 
 ---
@@ -233,7 +234,7 @@ wrong, and end state (Ch4).
 Planned changes that the design should allow for: deployment to a public server
 with a persistent disk; moving `database.py` to a shared database such as
 Postgres for more than one server; a shared rate limiter across server
-processes; support for more file types; lecture videos as input.
+processes; support for more file types; lecture videos as input; faster generation, to reach the original goal of showing a study pack for a typical lecture (about 20 slides) within 30 seconds of upload (for example with a paid Gemini tier, a faster model, or by generating sections in parallel).
 
 ---
 
@@ -275,11 +276,25 @@ processes; support for more file types; lecture videos as input.
 Based on the Agent Architectures lecture (least privilege, sandboxing, safety).
 
 - Read this file and the assignment before writing code or tests.
-- Only the tools the task needs: read and edit files in `backend/`, run `python -m pytest`. No web access is needed.
+- Only the tools the task needs: read and edit files in `backend/`, run `python -m pytest`. No web access is needed, except the Gemini API for live tests in `backend/tests_live/`.
 - Never read, print, or commit `.env` or any API key.
 - Never call the real Gemini API in tests. Use mocks or fakes.
+- **Exception: live system tests.** Tests in `backend/tests_live/` may call the
+  real Gemini API, under these conditions:
+  - They run only when started on purpose (for example
+    `python -m pytest tests_live -v`). They are never part of the regular suite
+    (`python -m pytest tests -v`).
+  - At most 10 real Gemini generations per run. Repeated uploads must use the
+    cache (FR-10) instead of a new generation.
+  - They use a separate database (`DATABASE_PATH=backend/live_test.db`), never
+    `learn_it.db`.
+  - The API key is read only by the app from `.env`. Tests never read, print,
+    log, or commit the key or `.env`. Settings changed for a test (for example
+    `GENERATIONS_PER_DAY`) are set only for the test server process, never by
+    editing `.env`.
 - Never modify the real database file (`learn_it.db`) or `.jwt_secret`. Use a temporary database (for example pytest `tmp_path` with `DATABASE_PATH`).
 - Put unit tests in `backend/tests/test_unit.py` and component tests in `backend/tests/test_component.py`.
+- Put live system and release tests in `backend/tests_live/`.
 - In each test's docstring, name the requirement IDs it covers (for example "Covers FR-7, NFR-3").
 - Each test must assert a specific expected result. Avoid tests that always pass.
 - Report failing tests honestly. Ask the team before changing application code to fix a bug.

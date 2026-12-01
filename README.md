@@ -150,3 +150,4 @@ Tests need no `.env` file, API key or network access. Gemini is mocked and each 
 - Study material is produced by an AI model and can contain mistakes, so check important answers against the lecture.
 - Very large decks with many pictures are sampled, so not every image is read.
 - Very large PDFs are uploaded to the model separately, and if that fails the app falls back to the PDF's text only (a notice is shown).
+- Auto generate on very large lectures can time out on the Gemini free tier (for example a 70-slide deck, where Auto asks for 42 cards and 21 questions). The app then shows "The study pack took too long to generate. Please try again." Choose fewer cards and questions, or split the lecture.

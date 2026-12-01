@@ -2,7 +2,7 @@
 
 CSCI 5801 Software Engineering. Team: Ritu Tripathi, Topendra Singh.
 
-Unit and component tests are in `TESTING.md` (102 tests, all pass). This file covers the remaining testing levels from Chapter 8: **system testing**, **release testing** (requirements-based and performance) and **user testing**. These tests use the real app: real frontend, real backend, real Gemini API and a real (local) database.
+Unit and component tests are in `TESTING.md` (104 tests, all pass). This file covers the remaining testing levels from Chapter 8: **system testing**, **release testing** (requirements-based and performance) and **user testing**. These tests use the real app: real frontend, real backend, real Gemini API and a real (local) database.
 
 Fill in the **Actual result** and **Pass/Fail** columns while testing. If a test fails, write what happened, fix the bug, rerun `python -m pytest tests -v` (regression testing, Ch8), and repeat the failed test.
 
@@ -128,7 +128,7 @@ Average for new packs (PT-1 to PT-3): ______ seconds. If the average is over 30 
 | UT-1 | US-5 | Repeat ST-2 to ST-7 on a real phone | Layout fits the screen; buttons can be tapped; no sideways scrolling | | |
 | UT-2 | US-4 | Zoom and scroll the concept map on the phone | Map can be zoomed and scrolled | | |
 | UT-3 | — | Repeat ST-2 to ST-7 in a second browser (Chrome, Safari, Firefox or Edge) | Same behavior | | |
-| UT-4 | NFR-6 | Topendra runs the Windows setup and `python -m pytest tests -v` from the README | Setup works; 102 tests pass | | |
+| UT-4 | NFR-6 | Topendra runs the Windows setup and `python -m pytest tests -v` from the README | Setup works; 104 tests pass | | |
 
 ---
 

@@ -17,6 +17,7 @@ parse_response() and finish_pack() still run. Every test uses its own temporary 
 """
 import time
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from google import genai
@@ -69,6 +70,15 @@ B -->|makes| C["Glucose"]
 
 class BusyError(Exception):
     code, status = 429, "RESOURCE_EXHAUSTED"
+
+
+class DeadlineError(Exception):
+    """What google-genai raises when Gemini gives up on a long request (seen in live test PT-2)."""
+    code, status = 504, "DEADLINE_EXCEEDED"
+
+    def __init__(self):
+        super().__init__("504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': "
+                         "'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}")
 
 
 class FakeGemini:
@@ -264,6 +274,28 @@ class TestGenerationComponent:
         response = upload(client, auth, make_pdf(["Slow"]))
         assert response.status_code == 504 and "took too long" in response.json()["detail"]
         assert count_rows("generations") == 1                # a timeout may have used the AI, so it is kept
+
+    def test_regression_gemini_deadline_exceeded_is_504_and_stays_counted(self, client, auth, gemini, make_pdf, count_rows):
+        """Regression B4: Gemini's own timeout (504 DEADLINE_EXCEEDED) gets the same 504 message as the
+        app's time limit, not "try a different file". Like that timeout, it stays counted. Covers NFR-2, FR-11."""
+        gemini.reply = DeadlineError()
+        response = upload(client, auth, make_pdf(["Long lecture"]))
+        assert response.status_code == 504
+        assert response.json()["detail"] == "The study pack took too long to generate. Please try again."
+        assert len(gemini.requests) == 1                     # not "busy", so the backup model is not tried
+        assert count_rows("generations") == 1
+        assert count_rows("generation_cache") == 0
+
+    def test_regression_sdk_http_timeout_is_504_and_stays_counted(self, client, auth, gemini, make_pdf, count_rows):
+        """Regression B4: the SDK's own HTTP call times out (httpx.ReadTimeout, after MODEL_TIMEOUT_MS) and gets the
+        same 504 message as the app's time limit, not "try a different file". It stays counted. Covers NFR-2, FR-11."""
+        gemini.reply = httpx.ReadTimeout("The read operation timed out")
+        response = upload(client, auth, make_pdf(["Long lecture"]))
+        assert response.status_code == 504
+        assert response.json()["detail"] == "The study pack took too long to generate. Please try again."
+        assert len(gemini.requests) == 1                     # not "busy", so the backup model is not tried
+        assert count_rows("generations") == 1
+        assert count_rows("generation_cache") == 0
 
     def test_failure_requires_sign_in(self, client, gemini, make_pdf):
         """Covers FR-8."""

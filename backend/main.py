@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
 
+import httpx
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -24,6 +25,7 @@ MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024
 AI_REQUEST_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "150"))
 DAILY_LIMIT = int(os.getenv("GENERATIONS_PER_DAY", "15"))  # new AI study packs per user per 24 hours
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "400"))
+TIMEOUT_MESSAGE = "The study pack took too long to generate. Please try again."
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("learn-it")
@@ -148,7 +150,7 @@ async def run_ai(lecture, cards: int, quiz: int):
             asyncio.to_thread(study_ai.generate_pack, lecture, cards, quiz), timeout=AI_REQUEST_TIMEOUT_SECONDS
         )
     except asyncio.TimeoutError as exc:
-        raise HTTPException(status_code=504, detail="The study pack took too long to generate. Please try again.") from exc
+        raise HTTPException(status_code=504, detail=TIMEOUT_MESSAGE) from exc
     except Exception as exc:
         message = str(exc).casefold()
         code = getattr(exc, "code", None)
@@ -156,6 +158,11 @@ async def run_ai(lecture, cards: int, quiz: int):
         logger.error("Generation failed (%s, code=%s, status=%s): %s", type(exc).__name__, code, status or "unknown", str(exc)[:600])
         if "api key" in message or "not configured" in message or "unauthorized" in message:
             raise HTTPException(status_code=503, detail="AI generation is not configured correctly. Check the backend API key.") from exc
+        if (isinstance(exc, httpx.TimeoutException) or code == 504 or status == "deadline_exceeded"
+                or "deadline_exceeded" in message or "deadline expired" in message):
+            # The SDK's HTTP call timed out, or Gemini gave up on its side:
+            # same answer as our own time limit (and, like it, stays counted)
+            raise HTTPException(status_code=504, detail=TIMEOUT_MESSAGE) from exc
         if code in (429, 503) or status in {"resource_exhausted", "unavailable"} or any(
             p in message for p in ("quota", "rate limit", "429", "high demand", "unavailable")
         ):

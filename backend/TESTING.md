@@ -9,13 +9,13 @@ This file lists every test we wrote for Assignment 4, what each one checks, and 
 | What | Where | Tests | Result |
 |---|---|---|---|
 | **4 units** (Assignment 4) | `tests/test_unit.py` | 50 | 50 pass |
-| **2 components** (Assignment 4) | `tests/test_component.py` | 24 | 24 pass |
+| **2 components** (Assignment 4) | `tests/test_component.py` | 26 | 26 pass |
 | Additional units: `create_user`, daily limit | `tests/test_unit.py` | 14 | 14 pass |
 | Additional component: saved study sets | `tests/test_component.py` | 8 | 8 pass |
 | Older tests written before Assignment 4 | `tests/test_core.py` | 6 | 6 pass |
-| **Total** | | **102** | **102 pass, 0 fail** |
+| **Total** | | **104** | **104 pass, 0 fail** |
 
-We ran all the tests on macOS with Python 3.13.11. All 102 pass. While testing, we found three real bugs and fixed them (see Section 8).
+We ran all the tests on macOS with Python 3.13.11. All 104 pass. While testing, we found four real bugs and fixed them (see Section 8). Bug B4 was found by the live system tests (`SYSTEM_TESTING.md`, PT-2).
 
 | Unit / component | Test class | Tests | Normal / success | Edge / boundary | Invalid / failure |
 |---|---|---|---|---|---|
@@ -23,7 +23,7 @@ We ran all the tests on macOS with Python 3.13.11. All 102 pass. While testing, 
 | Unit 2: Text extraction | `TestTextExtraction` | 7 | 2 | 3 | 2 |
 | Unit 3: AI response parsing | `TestParseResponse` | 14 | 3 | 4 | 7 |
 | Unit 4: Password hashing | `TestPasswordHashing` | 16 | 3 | 2 | 11 |
-| Component 1: Upload pipeline | `TestGenerationComponent` | 13 | 3 | 1 (timeout) | 9 |
+| Component 1: Upload pipeline | `TestGenerationComponent` | 15 | 3 | 3 (timeouts) | 9 |
 | Component 2: Accounts | `TestAccountsComponent` | 11 | 1 | 2 (rate limit, deleted user) | 8 |
 
 Every unit and component has normal cases, edge cases and error cases. Tests that check a fixed bug stays fixed (regression tests) are counted with the error and edge cases.
@@ -135,7 +135,7 @@ Each test checks an exact expected result, such as a status code, an error messa
 | U4.15 | `test_regression_startup_check_rejects_python_without_scrypt` | Regression B1 | Startup check with scrypt available, then removed | First check passes; second stops with a "no hashlib.scrypt" error | As expected | Pass |
 | U4.16 | `test_invalid_tampered_hash_rejected` | Invalid: tampered hash | Real hash with its key changed | Returns False | As expected | Pass |
 
-### Component 1: Upload pipeline (`TestGenerationComponent`), 13 tests
+### Component 1: Upload pipeline (`TestGenerationComponent`), 15 tests
 
 | ID | Test name | Purpose | Input | Expected result | Actual result | Pass/Fail |
 |---|---|---|---|---|---|---|
@@ -152,6 +152,8 @@ Each test checks an exact expected result, such as a status code, an error messa
 | C1.11 | `test_failure_missing_api_key_is_503_and_refunded` | Failure: AI not configured | No API key set | 503 "not configured"; AI never started; not counted | As expected | Pass |
 | C1.12 | `test_unusual_timeout_is_504_and_stays_counted` | Unusual: AI is too slow | Time limit 0.2 s; fake AI takes 1 s | 504 "took too long"; still counted once (on purpose) | As expected | Pass |
 | C1.13 | `test_failure_requires_sign_in` | Failure: not signed in | No login token | 401; AI not called | As expected | Pass |
+| C1.14 | `test_regression_gemini_deadline_exceeded_is_504_and_stays_counted` | Regression B4: Gemini itself times out | Fake AI raises a 504 DEADLINE_EXCEEDED error | 504 "The study pack took too long to generate. Please try again." (same as C1.12); backup model not tried; still counted once; nothing saved | As expected (failed before the B4 fix) | Pass |
+| C1.15 | `test_regression_sdk_http_timeout_is_504_and_stays_counted` | Regression B4: the SDK's HTTP call times out | Fake AI raises `httpx.ReadTimeout` | 504 "The study pack took too long to generate. Please try again." (same as C1.12); backup model not tried; still counted once; nothing saved | As expected (failed before the B4 fix) | Pass |
 
 ### Component 2: Accounts (`TestAccountsComponent`), 11 tests
 
@@ -218,6 +220,7 @@ To make sure the tests really catch mistakes, we put one bug at a time into a co
 | B1 fix undone (`except Exception` back in `verify_password`) | 1 (U4.14) |
 | B2 fix undone (`create_user` returns `None` for every `IntegrityError`) | 1 (A.6) |
 | B3 fix undone (all lines kept in the Mermaid map) | 2 (U3.6, U3.7) |
+| B4 fix undone (Gemini's 504 and the SDK's HTTP timeout treated as general errors) | 2 (C1.14, C1.15) |
 
 ---
 
@@ -236,7 +239,7 @@ python -m pip install -r requirements.txt
 
 python -m pytest tests/test_unit.py -v          # unit tests
 python -m pytest tests/test_component.py -v     # component tests
-python -m pytest tests -v                       # all tests (102)
+python -m pytest tests -v                       # all tests (104)
 ```
 
 ### Windows (PowerShell)
@@ -272,9 +275,12 @@ Our virtual environment was using the Python built into macOS (3.9.6), which can
 **B3 (medium): chat text after the concept map could break the map (found by U3.6).**
 If the AI added a line like "Hope this helps!" after the map, it ended up inside the map code, which would likely stop the map from drawing. Now only real map lines are kept. Tests: U3.6, U3.7.
 
+**B4 (medium): a Gemini timeout was reported as a problem with the file (found by live test PT-2).**
+When Gemini itself gave up on a long request (504 DEADLINE_EXCEEDED, after about 120 seconds), the app showed "The study pack could not be generated. Please try again with a different file." That blamed the file, when the request had only taken too long. The same wrong message would appear if the Gemini library's own HTTP connection timed out (`httpx` timeout, after `MODEL_TIMEOUT_MS`). Now both cases give the same 504 "The study pack took too long to generate. Please try again." as the app's own time limit. Like that timeout, they still count toward the daily limit, because the AI may have done the work. Tests: C1.14, C1.15.
+
 ### 8.2 Remaining failures
 
-**None.** 102 passed, 0 failed (`python -m pytest tests -v`).
+**None.** 104 passed, 0 failed (`python -m pytest tests -v`).
 
 ### 8.3 Testing limitations
 
