@@ -26,3 +26,6 @@ build/
 # OS / editor junk
 .DS_Store
 .vscode/
+
+# Test files (large and copyrighted, do not upload)
+backend/tests_live/files/
