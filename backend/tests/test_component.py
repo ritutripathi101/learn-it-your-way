@@ -141,12 +141,12 @@ class TestAccountsComponent:
     def test_failure_duplicate_email_in_different_case(self, client, count_rows):
         """Covers FR-8."""
         assert register(client, email="dup@example.com").status_code == 200
-        second = register(client, email="DUP@example.com", password="another-password")
+        second = register(client, email="DUP@example.com", password="an0ther-password")
         assert second.status_code == 409 and "already exists" in second.json()["detail"]
         assert count_rows("users") == 1
         # the original password still works, the second one does not
         assert client.post("/auth/login", json={"email": "dup@example.com", "password": PASSWORD}).status_code == 200
-        assert client.post("/auth/login", json={"email": "dup@example.com", "password": "another-password"}).status_code == 401
+        assert client.post("/auth/login", json={"email": "dup@example.com", "password": "an0ther-password"}).status_code == 401
 
     def test_failure_wrong_password_and_unknown_email(self, client):
         """Covers FR-8, US-2."""
@@ -166,6 +166,19 @@ class TestAccountsComponent:
         response = client.post("/auth/register", json=body)
         assert response.status_code == 422 and fragment in response.json()["detail"]
         assert count_rows("users") == 0
+
+    def test_failure_password_without_special_character_is_rejected(self, client, count_rows):
+        """Covers FR-8. New accounts need a letter, a number and a special character."""
+        response = register(client, password="Password123")
+        assert response.status_code == 422
+        assert response.json()["detail"] == "Password must contain a letter, a number and a special character."
+        assert count_rows("users") == 0
+
+    def test_success_password_with_letter_number_and_special_is_accepted(self, client, count_rows):
+        """Covers FR-8."""
+        response = register(client, password="Password123!")
+        assert response.status_code == 200 and response.json()["email"] == "student@example.com"
+        assert count_rows("users") == 1
 
     @pytest.mark.parametrize("header", [None, "Bearer junk.token.value", "Token abc",
                                         f"Bearer {security.make_token(999)}"],

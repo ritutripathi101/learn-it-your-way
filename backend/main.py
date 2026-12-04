@@ -83,6 +83,10 @@ def register(body: Credentials, request: Request):
     email = body.email.strip().lower()
     if not EMAIL_RE.match(email):
         raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    password = body.password
+    if not (re.search(r"[A-Za-z]", password) and re.search(r"[0-9]", password)
+            and re.search(r"[^A-Za-z0-9]", password)):
+        raise HTTPException(status_code=422, detail="Password must contain a letter, a number and a special character.")
     if not login_limiter.hit(f"reg:{request.client.host if request.client else '?'}"):
         raise HTTPException(status_code=429, detail="Too many attempts. Try again in a few minutes.")
     user_id = db.create_user(email, security.hash_password(body.password))

@@ -36,7 +36,7 @@ function ConceptMap({ diagram }) {
     import('mermaid').then(({ default: mermaid }) => {
       mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', themeVariables: { fontSize: '18px' }, flowchart: { htmlLabels: false, useMaxWidth: false, nodeSpacing: 40, rankSpacing: 50 } })
       return mermaid.render(`map-${ref.replace(/[^\w-]/g, '')}`, diagram)
-    }).then(({ svg }) => { if (!cancelled) { setZoom(1); setRendered({ diagram, svg, error: '' }) } }).catch(() => {
+    }).then(({ svg }) => { if (!cancelled) { setZoom(0.5); setRendered({ diagram, svg, error: '' }) } }).catch(() => {
       if (!cancelled) setRendered({ diagram, svg: '', error: 'This concept map could not be displayed.' })
     })
     return () => { cancelled = true }
@@ -122,10 +122,13 @@ function AuthPanel({ onAuth }) {
   return <form className="auth-form" onSubmit={submit}>
     <div className="section-heading"><div><p className="eyebrow">YOUR STUDY LIBRARY</p><h2>{register ? 'Create your account' : 'Sign in to sync your sets'}</h2></div></div>
     <label>Email<input required type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-    <label>Password<input required minLength="8" type="password" autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+    <label>Password<input required minLength="8" type="password" autoComplete={register ? 'new-password' : 'current-password'}
+      pattern={register ? '(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).*' : undefined}
+      title={register ? 'Use at least 8 characters, including a letter, a number and a special character.' : undefined}
+      value={password} onChange={(e) => setPassword(e.target.value)} /></label>
     <div className="auth-actions"><button className="primary-button" disabled={busy}>{busy ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button><button className="text-button" type="button" onClick={() => { setRegister((v) => !v); setError('') }}>{register ? 'I already have an account' : 'Create an account'}</button></div>
     {error && <p className="inline-error" role="alert">{error}</p>}
-    <small>Use at least 8 characters. Your saved study sets sync with your account on any device.</small>
+    <small>{register ? 'Use at least 8 characters, including a letter, a number and a special character.' : 'Use the password you signed up with.'} Your saved study sets sync with your account on any device.</small>
   </form>
 }
 
