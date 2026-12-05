@@ -10,7 +10,7 @@ Upload a lecture (PDF or PowerPoint) and get one complete study pack: **flashcar
 - **Whole-lecture coverage.** The lecture is split into sections, and each section gets its own share of cards and questions, so later slides are not skipped.
 - **Math and diagrams.** PDFs can be read as PDFs, so equations, tables, charts and diagrams are seen. PowerPoint text, tables, typed equations, speaker notes and slide pictures are read. Math is typeset with KaTeX.
 - **Quiz.** Correct answers and explanations after checking, unlimited tries, tries counter and best score.
-- **Accounts and sync.** Email and password sign-in. Saved sets belong to the account and are private to it.
+- **Accounts and sync.** Email and password sign-in. Passwords need at least 8 characters with a letter, a number and a special character. Saved sets belong to the account and are private to it.
 - **Easy to use.** One tab per study format (Flashcards, Quiz, Concept map). Long flashcards scroll inside the card. The concept map scrolls and zooms. The layout works on phones.
 
 ## Project structure
@@ -21,7 +21,10 @@ backend/
   study_ai.py      reads lectures, builds the prompt, parses the AI reply
   database.py      SQLite storage (accounts, sets, cache, daily limit)
   security.py      password hashing, login tokens, rate limiter
-  tests/           logic tests
+  tests/           unit and component tests (106, Gemini mocked)
+  tests_live/      live system tests (real Gemini, run on purpose only)
+  TESTING.md       unit and component test log
+  SYSTEM_TESTING.md system, release, performance and usability test results
   requirements.txt
   .env.example
 frontend/
@@ -128,6 +131,16 @@ python -m pytest tests -v                      # full suite
 
 Tests need no `.env` file, API key or network access. Gemini is mocked and each test uses a temporary database, so `learn_it.db` is never touched. See `backend/TESTING.md` for details.
 
+### Live system tests (optional)
+
+These start the real server and call the real Gemini API, so they need `GEMINI_API_KEY` in `.env` and the test lecture files in `backend/tests_live/files/` (not in the repository). They use a separate `live_test.db`. On macOS:
+
+```sh
+RUN_LIVE_TESTS=1 python -m pytest tests_live -v
+```
+
+In PowerShell: `$env:RUN_LIVE_TESTS=1; python -m pytest tests_live -v`. Results are in `backend/SYSTEM_TESTING.md`.
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -150,4 +163,6 @@ Tests need no `.env` file, API key or network access. Gemini is mocked and each 
 - Study material is produced by an AI model and can contain mistakes, so check important answers against the lecture.
 - Very large decks with many pictures are sampled, so not every image is read.
 - Very large PDFs are uploaded to the model separately, and if that fails the app falls back to the PDF's text only (a notice is shown).
+- There is no "forgot password" feature yet. It is planned (an emailed one-time reset link).
+- Password-protected files cannot be read. They are rejected with "We couldn't read this file. It may be corrupted or password-protected." Remove the password and upload again.
 - Auto generate on very large lectures can time out on the Gemini free tier (for example a 70-slide deck, where Auto asks for 42 cards and 21 questions). The app then shows "The study pack took too long to generate. Please try again." Choose fewer cards and questions, or split the lecture.

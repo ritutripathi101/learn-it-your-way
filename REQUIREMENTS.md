@@ -23,6 +23,7 @@ Architectures lecture.
 | 1.0 | Assignment 1 | First user, system, functional, non-functional, and usability requirements. |
 | 1.1 | Nov 2026 | Requirements given unique IDs for traceability (Ch4). Non-functional requirements split into product, organisational, and external types and rewritten as verifiable statements. Requirements-based test plan added (Ch8). |
 | 1.2 | Nov 2026 | Updated to match the current implementation (requirements change management, Ch4): one `/study/generate` request returns flashcards, quiz, and concept map; quiz, accounts, saved sets, cache, daily limit, and sign-in rate limit recorded as FR-8 to FR-14. |
+| 1.4 | Dec 2026 | Final release: FR-8 now requires passwords with a letter, a number and a special character (feedback from the demo). NFR-1 updated with the final live test run (Dec 4). Section 9 adds password reset and a clearer message for password-protected files (feedback from the final presentation). Appendix A updated for the live tests. |
 | 1.3 | Nov 2026 | NFR-1 changed from a proposed 30-second target to a verifiable target based on the live performance tests (`SYSTEM_TESTING.md` PT-1 to PT-4); the 30-second goal moved to Section 9. NFR-2 and the FR-3 specification corrected: timeouts stay counted toward the daily limit. Appendix B: rules for live tests in `backend/tests_live/`. |
 
 ---
@@ -89,8 +90,8 @@ User requirements are written in natural language for non-technical readers
 | UR-3 | A student can generate a concept map showing how the lecture's main ideas connect. |
 | UR-4 | A student receives a clear message if a file is unsupported or too large. |
 | UR-5 | A student can review flashcards in a flip-card format. |
-| UR-7 | A student can take a quiz on the lecture, see the correct answers with explanations, and retry as often as they like. *(added after Assignment 1)* |
 | UR-6 | A student can create an account, log in, and come back later to saved study sets. *(added after Assignment 1)* |
+| UR-7 | A student can take a quiz on the lecture, see the correct answers with explanations, and retry as often as they like. *(added after Assignment 1)* |
 
 ---
 
@@ -139,7 +140,7 @@ the team should confirm.
 
 | ID | Type | Requirement (verifiable form) | Measure |
 | --- | --- | --- | --- |
-| NFR-1 | Product: performance | A new study pack (15 cards, 10 quiz questions) is returned within `AI_TIMEOUT_SECONDS` (default 150 s) of upload, including AI response time; otherwise the user gets the timeout message (NFR-2). Measured on the Gemini free tier (Nov 2026): 46 s for a 70-slide deck (PT-1) and 127 s for a 19-page PDF (PT-3). A cached study pack (FR-10) is returned within 2 s (measured 0.1 s, PT-4). A single Gemini call is limited to 120 s (`MODEL_TIMEOUT_MS` in `study_ai.py`), inside the 150 s `AI_TIMEOUT_SECONDS` limit. Auto generate on very large lectures may exceed the limit (PT-2). | Response time (seconds) |
+| NFR-1 | Product: performance | A new study pack (15 cards, 10 quiz questions) is returned within `AI_TIMEOUT_SECONDS` (default 150 s) of upload, including AI response time; otherwise the user gets the timeout message (NFR-2). Measured on the Gemini free tier: Nov 30, 2026: 46 s for a 70-slide deck (PT-1) and 127 s for a 19-page PDF (PT-3); Dec 4, 2026: 50 s (PT-1), 98 s for Auto generate (PT-2), and PT-3 reached the time limit and showed the timeout message. Times vary with how busy the free tier is. A cached study pack (FR-10) is returned within 2 s (measured 0.1 s, PT-4). A single Gemini call is limited to 120 s (`MODEL_TIMEOUT_MS` in `study_ai.py`), inside the 150 s `AI_TIMEOUT_SECONDS` limit. Auto generate on very large lectures may exceed the limit (PT-2). | Response time (seconds) |
 | NFR-2 | Product: reliability | When the Gemini API fails (for example a 429 rate limit or a timeout), the backend returns an error response with a readable message instead of crashing; 0 unhandled server errors (HTTP 500) in tests. Failed attempts do not count toward the daily limit, except timeouts, which stay counted because the AI may have done the work. | Percentage of AI failure cases handled |
 | NFR-3 | Product: size | Files up to and including 20 MB are accepted; larger files are rejected. PDFs over `MAX_PDF_PAGES` (default 400) are rejected. | File size (MB), page count |
 | NFR-4 | Product: security | Passwords are stored only as salted scrypt hashes, never as plain text. Study routes require a valid login token. | Database inspection / unit test |
@@ -165,7 +166,7 @@ are implemented in the current version.
 
 | ID | The system shall... | Traces to |
 | --- | --- | --- |
-| FR-8 | let a user register with an email and password (`POST /auth/register`) and log in (`POST /auth/login`), returning a login token. A duplicate email is rejected. | UR-6, NFR-4 |
+| FR-8 | let a user register with an email and password (`POST /auth/register`) and log in (`POST /auth/login`), returning a login token. A duplicate email is rejected. Passwords must be at least 8 characters and contain a letter, a number and a special character. | UR-6, NFR-4 |
 | FR-9 | let a logged-in user list, save, and delete study sets (`/study/sets`). A user cannot see or delete another user's study set. | UR-6 |
 | FR-10 | reuse the stored result when the same file is uploaded with the same options, without calling Gemini again (cache). | NFR-8 |
 | FR-11 | limit new study packs per user per 24 hours (`GENERATIONS_PER_DAY`, default 15) and return a clear message when the limit is reached. | NFR-8 |
@@ -234,7 +235,7 @@ wrong, and end state (Ch4).
 Planned changes that the design should allow for: deployment to a public server
 with a persistent disk; moving `database.py` to a shared database such as
 Postgres for more than one server; a shared rate limiter across server
-processes; support for more file types; lecture videos as input; faster generation, to reach the original goal of showing a study pack for a typical lecture (about 20 slides) within 30 seconds of upload (for example with a paid Gemini tier, a faster model, or by generating sections in parallel).
+processes; support for more file types; a "forgot password" feature that emails a one-time reset link (needs an email service); a specific message for password-protected files ("This file is password-protected. Remove the password and upload it again."); lecture videos as input; faster generation, to reach the original goal of showing a study pack for a typical lecture (about 20 slides) within 30 seconds of upload (for example with a paid Gemini tier, a faster model, or by generating sections in parallel).
 
 ---
 
@@ -246,7 +247,7 @@ processes; support for more file types; lecture videos as input; faster generati
 | --- | --- | --- |
 | Unit | One function or class in isolation (for example file validation, lecture reading, AI reply parsing, password hashing, count limits). | Gemini and the database are replaced by fakes or mocks. |
 | Component | Several units working together through their interface (for example `/study/generate` with validation, lecture reading, mocked AI, cache, and daily limit; the account flow with security and database). | Gemini is mocked; the database is a temporary test database. |
-| System / release | The whole app end to end, including the frontend. | Nothing; manual, outside Assignment 4. |
+| System / release | The whole app end to end, including the frontend. | Nothing. Manual tests in the browser, plus live tests in `backend/tests_live/` that call the real Gemini API. Results are in `backend/SYSTEM_TESTING.md`. |
 
 ### A.2 How test cases are chosen
 
@@ -263,7 +264,7 @@ processes; support for more file types; lecture videos as input; faster generati
 | FR-1, FR-7, NFR-3 | File validation: valid PDF/PPTX, wrong type, size boundary | Upload endpoint rejects bad files without calling Gemini |
 | FR-2, DR-1, DR-2 | Text extraction: known text, multiple slides in order, empty file | |
 | FR-3, FR-4, NFR-2 | AI reply parsing: valid output, extra text around the tagged output, malformed output; concept map filtering | `/study/generate` with mocked Gemini: success, 429 error, bad output |
-| FR-8, FR-14, NFR-4 | Password hashing and verification; login token; rate limiter | Register and log in through the API with a temporary database; duplicate email; study route without a token is refused |
+| FR-8, FR-14, NFR-4 | Password hashing and verification; login token; rate limiter | Register and log in through the API with a temporary database; duplicate email; password rule (letter, number, special character); study route without a token is refused |
 | FR-9 | | Save and list a study set; another user cannot see or delete it |
 | FR-10, FR-11, NFR-8 | Daily limit counter: under, at, and over the limit | Second identical upload uses the cache (mock called once); failed generation is not counted |
 | FR-12 | Count limits: 4 and 50 cards, 3 and 30 questions (boundaries), 0 = auto, out of range | |

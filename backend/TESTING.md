@@ -2,20 +2,20 @@
 
 CSCI 5801 Software Engineering. Team: Ritu Tripathi, Topendra Singh.
 
-This file lists every test we wrote for Assignment 4, what each one checks, and the results.
+This file lists every automated test, what each one checks, and the results. It started as the Assignment 4 test log and was updated for the final release (Dec 4, 2026). System, release and live tests are in `SYSTEM_TESTING.md`.
 
 ## 1. Summary
 
 | What | Where | Tests | Result |
 |---|---|---|---|
 | **4 units** (Assignment 4) | `tests/test_unit.py` | 50 | 50 pass |
-| **2 components** (Assignment 4) | `tests/test_component.py` | 26 | 26 pass |
+| **2 components** (Assignment 4) | `tests/test_component.py` | 28 | 28 pass |
 | Additional units: `create_user`, daily limit | `tests/test_unit.py` | 14 | 14 pass |
 | Additional component: saved study sets | `tests/test_component.py` | 8 | 8 pass |
 | Older tests written before Assignment 4 | `tests/test_core.py` | 6 | 6 pass |
-| **Total** | | **104** | **104 pass, 0 fail** |
+| **Total** | | **106** | **106 pass, 0 fail** |
 
-We ran all the tests on macOS with Python 3.13.11. All 104 pass. While testing, we found six real bugs and fixed them (see Section 8). Bug B4 was found by the live system tests (`SYSTEM_TESTING.md`, PT-2). B5 and B6 are in the frontend and were found by manual testing.
+We ran all the tests on macOS with Python 3.13.11. All 106 pass. While testing, we found six real bugs and fixed them (see Section 8). Bug B4 was found by the live system tests (`SYSTEM_TESTING.md`, PT-2). B5 and B6 are in the frontend and were found by manual testing.
 
 | Unit / component | Test class | Tests | Normal / success | Edge / boundary | Invalid / failure |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ We ran all the tests on macOS with Python 3.13.11. All 104 pass. While testing, 
 | Unit 3: AI response parsing | `TestParseResponse` | 14 | 3 | 4 | 7 |
 | Unit 4: Password hashing | `TestPasswordHashing` | 16 | 3 | 2 | 11 |
 | Component 1: Upload pipeline | `TestGenerationComponent` | 15 | 3 | 3 (timeouts) | 9 |
-| Component 2: Accounts | `TestAccountsComponent` | 11 | 1 | 2 (rate limit, deleted user) | 8 |
+| Component 2: Accounts | `TestAccountsComponent` | 13 | 2 | 2 (rate limit, deleted user) | 9 |
 
 Every unit and component has normal cases, edge cases and error cases. Tests that check a fixed bug stays fixed (regression tests) are counted with the error and edge cases.
 
@@ -155,7 +155,7 @@ Each test checks an exact expected result, such as a status code, an error messa
 | C1.14 | `test_regression_gemini_deadline_exceeded_is_504_and_stays_counted` | Regression B4: Gemini itself times out | Fake AI raises a 504 DEADLINE_EXCEEDED error | 504 "The study pack took too long to generate. Please try again." (same as C1.12); backup model not tried; still counted once; nothing saved | As expected (failed before the B4 fix) | Pass |
 | C1.15 | `test_regression_sdk_http_timeout_is_504_and_stays_counted` | Regression B4: the SDK's HTTP call times out | Fake AI raises `httpx.ReadTimeout` | 504 "The study pack took too long to generate. Please try again." (same as C1.12); backup model not tried; still counted once; nothing saved | As expected (failed before the B4 fix) | Pass |
 
-### Component 2: Accounts (`TestAccountsComponent`), 11 tests
+### Component 2: Accounts (`TestAccountsComponent`), 13 tests
 
 | ID | Test name | Purpose | Input | Expected result | Actual result | Pass/Fail |
 |---|---|---|---|---|---|---|
@@ -170,6 +170,8 @@ Each test checks an exact expected result, such as a status code, an error messa
 | C2.9 | `…[wrong-scheme]` | Failure: wrong header format | Wrong token format ("Token abc") | 401 | As expected | Pass |
 | C2.10 | `…[token-for-missing-user]` | Unusual: valid token for a deleted user | Valid token for user 999, who does not exist | 401 | As expected | Pass |
 | C2.11 | `test_unusual_login_rate_limit` | Unusual: too many attempts | Limit of 2 tries; 3 correct logins | First two 200, third 429 | As expected | Pass |
+| C2.12 | `test_failure_password_without_special_character_is_rejected` | Failure: password rule (added Dec 4) | Password with letters and numbers but no special character | 422 "Password must contain a letter, a number and a special character." | As expected | Pass |
+| C2.13 | `test_success_password_with_letter_number_and_special_is_accepted` | Success: password rule (added Dec 4) | Password with a letter, a number and a special character | 200; account created | As expected | Pass |
 
 ---
 
@@ -239,7 +241,7 @@ python -m pip install -r requirements.txt
 
 python -m pytest tests/test_unit.py -v          # unit tests
 python -m pytest tests/test_component.py -v     # component tests
-python -m pytest tests -v                       # all tests (104)
+python -m pytest tests -v                       # all tests (106)
 ```
 
 ### Windows (PowerShell)
@@ -286,7 +288,7 @@ The question line in the quiz is a flex row, so each piece of text and math in a
 
 ### 8.2 Remaining failures
 
-**None.** 104 passed, 0 failed (`python -m pytest tests -v`).
+**None.** 106 passed, 0 failed (`python -m pytest tests -v`).
 
 ### 8.3 Testing limitations
 
