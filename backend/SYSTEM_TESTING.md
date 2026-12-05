@@ -52,8 +52,8 @@ Use-case testing (Ch8): follow the scenario from start to finish, then force eac
 | ST-6 | Retry the quiz a second time | Retry allowed; tries counter goes up; best score is kept | Tries 2, best score 2/3 kept (report Figure 11) | Pass |
 | ST-7 | Open the Concept map tab | Map is drawn (not raw text); it can be scrolled and zoomed | Map drawn; zoom and Fit width work (report Figure 12) | Pass |
 | ST-8 | Save the study set | Set appears in the saved sets list | F2_ch14_Shortest_Paths.pdf listed under Saved study sets (report Figure 13) | Pass |
-| ST-9 | Sign out, sign back in | Saved set is still listed and opens with the same cards, quiz and map | Not recorded | Not run |
-| ST-10 | Sign in on a second device or browser and open the set | Same set opens (sync across devices) | Not recorded | Not run |
+| ST-9 | Sign out, sign back in | Saved set is still listed and opens with the same cards, quiz and map | Signed out and back in (Dec 4); the saved set was still listed and opened with the same cards, quiz and map | Pass |
+| ST-10 | Sign in on a second device or browser and open the set | Same set opens (sync across devices) | Signed in with the same account in Safari (Dec 4); the saved set opened and worked | Pass |
 
 ### 2.2 Alternate paths ("what can go wrong")
 
@@ -86,11 +86,11 @@ Each requirement gets at least one test with the expected result taken from REQU
 | RT-13 | FR-8 | Sign in with a wrong password | "Incorrect password. Try again." | 401 "Incorrect password. Try again." (live test) | Pass |
 | RT-14 | FR-8 | Sign in with an email that has no account | "No account found for this email. Create an account first." | 404 with the expected message (live test) | Pass |
 | RT-15 | FR-14 | Enter a wrong password 16 times within 15 minutes | "Too many attempts. Try again in a few minutes." | Attempts 1 to 15 got 401; attempt 16 got 429 (live test) | Pass |
-| RT-16 | FR-9 | Delete a saved set | Set is removed from the list | Not recorded by hand; covered by component test `test_success_save_list_update_delete` | Not run |
-| RT-17 | FR-9 | Sign in as a second account | The first account's sets are not visible | Not recorded by hand; covered by component test `test_failure_other_user_cannot_read_change_or_delete` | Not run |
+| RT-16 | FR-9 | Delete a saved set | Set is removed from the list | Clicked Remove on a saved set (Dec 4); it disappeared from the list | Pass |
+| RT-17 | FR-9 | Sign in as a second account | The first account's sets are not visible | Created a second account in Safari (Dec 4); the first account's sets were not listed | Pass |
 | RT-18 | NFR-2 | Set `AI_TIMEOUT_SECONDS=1`, restart, generate | "The study pack took too long to generate. Please try again." No crash. **Set back to 150 afterwards.** | 504 with the expected message after 1.1 s; server still up (live test) | Pass |
 | RT-19 | NFR-2 | Set `GEMINI_MODEL` to a wrong name, restart, generate | "The configured Gemini model was not found..." No crash. **Restore the model name afterwards.** | 502 "The configured Gemini model was not found..."; server still up (live test) | Pass |
-| RT-20 | NFR-5 | Open the browser's developer tools, search the page source and network requests for the API key | API key never appears in the frontend | Not recorded | Not run |
+| RT-20 | NFR-5 | Open the browser's developer tools, search the page source and network requests for the API key | API key never appears in the frontend | Generated a pack with DevTools open (Dec 4); searched Network and Sources for "AIza" (the start of every Gemini key): no matches in either | Pass |
 | RT-21 | US-2 | Review every error message seen in this file | Each one says what went wrong and what to do | All messages in this file reviewed: each says what went wrong and what to do | Pass |
 | RT-22 | US-3 | Count typed inputs needed to create a study pack after sign-in | 0 (clicks or taps only) | With Auto generate: 0 typed inputs (select file, click Create study pack) | Pass |
 | RT-23 | NFR-3 | Upload F10 (Linear Algebra, 728 pages), then F10 (Algorithm Design, 803 pages) | "This PDF has 728 pages. The limit is 400; split it into parts." (803 for the second file). No AI use | 413 for 728 pages and for 803 pages, with the correct page counts (live test) | Pass |
@@ -132,8 +132,8 @@ Result: PT-1 to PT-3 are over 30 seconds in both runs, so NFR-1 in REQUIREMENTS.
 | ID | Requirement | Test | Expected result | Actual result | Pass/Fail |
 | --- | --- | --- | --- | --- | --- |
 | UT-1 | US-5 | Repeat ST-2 to ST-7 on a real phone | Layout fits the screen; buttons can be tapped; no sideways scrolling | Chrome device mode (iPhone 16, iPhone 16 Pro Max), not a physical phone. First run found B5 (long file name widened the page) and B6 (quiz math in columns); both fixed and rechecked | Pass |
-| UT-2 | US-4 | Zoom and scroll the concept map on the phone | Map can be zoomed and scrolled | Not recorded on a phone; zoom checked on desktop (ST-7) | Not run |
-| UT-3 | — | Repeat ST-2 to ST-7 in a second browser (Chrome, Safari, Firefox or Edge) | Same behavior | Not recorded | Not run |
+| UT-2 | US-4 | Zoom and scroll the concept map on the phone | Map can be zoomed and scrolled | Chrome phone view (iPhone 16 size), Dec 4: map zoomed with + and - and scrolled | Pass |
+| UT-3 | — | Repeat ST-2 to ST-7 in a second browser (Chrome, Safari, Firefox or Edge) | Same behavior | Same steps in Safari (Dec 4): sign-in, saved set, flashcards and quiz worked the same | Pass |
 | UT-4 | NFR-6 | Topendra runs the Windows setup and `python -m pytest tests -v` from the README | Setup works; 104 tests pass | Not recorded | Not run |
 
 ---
@@ -169,10 +169,10 @@ Some problems only appear on a server (for example wrong `FRONTEND_ORIGINS`, `JW
 
 | Level | Tests | Passed | Failed | Not run |
 | --- | --- | --- | --- | --- |
-| System (Section 2) | 13 | 9 | 0 | 4 |
-| Release (Section 3) | 27 + quality checks | 20 | 0 | 7 (+ 4 quality checks) |
+| System (Section 2) | 13 | 11 | 0 | 2 |
+| Release (Section 3) | 27 + quality checks | 23 | 0 | 4 (+ 4 quality checks) |
 | Performance (Section 4) | 4 | 1 | 3 | 0 |
-| Usability and devices (Section 5) | 4 | 1 | 0 | 3 |
+| Usability and devices (Section 5) | 4 | 3 | 0 | 1 |
 | User testing (Section 6) | 2 | 0 | 0 | 2 |
 | After deployment (Section 7) | 5 | 0 | 0 | 5 |
 
@@ -186,4 +186,4 @@ Some problems only appear on a server (for example wrong `FRONTEND_ORIGINS`, `JW
 
 B1 to B3 were found by the unit tests (see `TESTING.md`).
 
-**Limitations:** ST-12 could not be forced on purpose (covered by a component test). The app was not deployed, so Section 7 was not run. User testing, a physical phone, a second browser and a recorded Windows run were not done. Many users at once was not tested. Speed on the Gemini free tier is above the original 30-second goal.
+**Limitations:** ST-12 could not be forced on purpose (covered by a component test). The app was not deployed, so Section 7 was not run. User testing, a physical phone and a recorded Windows run were not done. Many users at once was not tested. Speed on the Gemini free tier is above the original 30-second goal.
